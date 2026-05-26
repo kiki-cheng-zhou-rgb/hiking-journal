@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🏔️ 私の登山記録</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet" />
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="header-title">
+      <span class="icon">🏔️</span>
+      <div>
+        <h1>私の登山記録</h1>
+        <p>My Hiking Journal</p>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat">
+        <div class="stat-number" id="stat-climbed">—</div>
+        <div class="stat-label">登頂した山</div>
+      </div>
+      <div class="stat">
+        <div class="stat-number" id="stat-elevation">—</div>
+        <div class="stat-label">累計標高 (m)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-number" id="stat-distance">—</div>
+        <div class="stat-label">累計距離 (km)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-number" id="stat-planned">—</div>
+        <div class="stat-label">目標の山</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main ── -->
+  <div class="main">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-header-top">
+          <h2>山リスト</h2>
+          <button class="add-mountain-btn" onclick="openAddModal()">＋ 追加</button>
+        </div>
+        <div class="filter-tabs">
+          <button class="filter-btn active" data-filter="all">全て</button>
+          <button class="filter-btn" data-filter="climbed">登頂</button>
+          <button class="filter-btn" data-filter="planned">目標</button>
+        </div>
+      </div>
+      <div class="mountain-list" id="mountain-list"></div>
+    </aside>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Detail Panel -->
+    <div class="detail-panel" id="detail-panel">
+      <button class="panel-close" onclick="closePanel()">✕</button>
+      <button class="panel-delete-btn" onclick="confirmDelete()" title="削除">🗑️</button>
+
+      <!-- 削除確認オーバーレイ -->
+      <div class="delete-confirm" id="delete-confirm">
+        <div class="delete-confirm-box">
+          <p class="delete-confirm-msg">⚠️ この記録を削除しますか？</p>
+          <p class="delete-confirm-sub">マップとリストから消えます（data.js は手動で削除してください）</p>
+          <div class="delete-confirm-actions">
+            <button class="delete-cancel-btn" onclick="cancelDelete()">キャンセル</button>
+            <button class="delete-exec-btn"   onclick="executeDelete()">削除する</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Photo area -->
+      <div id="panel-photo-area"></div>
+
+      <!-- Content -->
+      <div class="panel-content">
+        <div id="panel-status" class="panel-status"></div>
+        <h2 class="panel-name" id="panel-name"></h2>
+        <p class="panel-prefecture" id="panel-prefecture"></p>
+
+        <!-- Data grid -->
+        <div class="data-grid">
+          <div class="data-card">
+            <div class="value" id="panel-elevation">—</div>
+            <div class="unit">m</div>
+            <div class="label">標高</div>
+          </div>
+          <div class="data-card">
+            <div class="value" id="panel-distance">—</div>
+            <div class="unit">km</div>
+            <div class="label">距離</div>
+          </div>
+          <div class="data-card">
+            <div class="value" id="panel-difficulty-val">—</div>
+            <div class="unit"></div>
+            <div class="label">難易度</div>
+          </div>
+        </div>
+
+        <!-- Difficulty -->
+        <div class="difficulty">
+          <div class="difficulty-label">難易度</div>
+          <div class="stars" id="panel-stars"></div>
+        </div>
+
+        <!-- Date -->
+        <div class="panel-date" id="panel-date"></div>
+
+        <!-- Description -->
+        <div class="panel-desc-section">
+          <div class="panel-desc-label">📝 記録・感想</div>
+          <p class="panel-desc" id="panel-desc"></p>
+        </div>
+
+        <!-- Photo gallery -->
+        <div class="photo-gallery" id="panel-gallery"></div>
+
+        <!-- Tags -->
+        <div class="tags" id="panel-tags"></div>
+      </div>
+    </div>
+
+  </div><!-- .main -->
+
+  <!-- ── Add Mountain Modal ── -->
+  <div class="modal-overlay" id="add-modal" onclick="if(event.target===this)closeAddModal()">
+    <div class="modal">
+      <button class="modal-close" onclick="closeAddModal()">✕</button>
+      <h2 class="modal-title">🏔️ 山・観光地を追加</h2>
+
+      <div class="modal-search-row">
+        <input type="text" id="search-input" class="modal-input"
+               placeholder="例：八ヶ岳、立山、金閣寺…"
+               onkeydown="if(event.key==='Enter')searchMountain()" />
+        <button class="modal-search-btn" onclick="searchMountain()">検索</button>
+      </div>
+      <p class="modal-hint">💡 名前を入力すると Wikipedia・地図データから座標・標高・説明を自動取得します</p>
+
+      <div id="modal-loading" class="modal-loading">
+        <span class="loading-spinner"></span> データを取得中…
+      </div>
+
+      <div id="modal-error" class="modal-error">
+        データの取得に失敗しました。手動で入力してください。
+      </div>
+
+      <div id="modal-form" style="display:none">
+        <div class="form-grid">
+          <label class="form-label">
+            山名・スポット名
+            <input id="f-name" class="form-input" oninput="updateSnippet()" />
+          </label>
+          <label class="form-label">
+            都道府県
+            <input id="f-prefecture" class="form-input" oninput="updateSnippet()" />
+          </label>
+          <label class="form-label">
+            標高 (m)
+            <input id="f-elevation" class="form-input" type="number" oninput="updateSnippet()" />
+          </label>
+          <label class="form-label">
+            往復距離 (km)
+            <input id="f-distance" class="form-input" type="number" placeholder="手動で入力" oninput="updateSnippet()" />
+          </label>
+          <label class="form-label">
+            難易度（1〜5）
+            <input id="f-difficulty" class="form-input" type="number" min="1" max="5" oninput="updateSnippet()" />
+          </label>
+          <label class="form-label">
+            ステータス
+            <select id="f-status" class="form-input" onchange="updateSnippet()">
+              <option value="planned">📍 目標の山</option>
+              <option value="climbed">✅ 登頂済み</option>
+            </select>
+          </label>
+          <label class="form-label">
+            日付
+            <input id="f-date" class="form-input" type="date" oninput="updateSnippet()" />
+          </label>
+          <label class="form-label">
+            緯度 / 経度
+            <div class="lat-lng-row">
+              <input id="f-lat" class="form-input" type="number" step="0.0001" placeholder="緯度" oninput="updateSnippet()" />
+              <input id="f-lng" class="form-input" type="number" step="0.0001" placeholder="経度" oninput="updateSnippet()" />
+            </div>
+          </label>
+        </div>
+
+        <label class="form-label">
+          説明・感想
+          <textarea id="f-description" class="form-input form-textarea" oninput="updateSnippet()"></textarea>
+        </label>
+
+        <label class="form-label" style="margin-top:12px">
+          タグ <span class="form-label-sub">（読点か半角カンマ区切り）</span>
+          <input id="f-tags" class="form-input" placeholder="百名山、北アルプス" oninput="updateSnippet()" />
+        </label>
+
+        <!-- Snippet to copy into data.js -->
+        <div class="snippet-box">
+          <div class="snippet-header">
+            <span class="snippet-label">📋 data.js バックアップ用コード（任意）</span>
+            <button class="copy-btn" onclick="copySnippet()">コピー</button>
+          </div>
+          <pre id="modal-snippet" class="snippet-pre"></pre>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn-cancel" onclick="closeAddModal()">キャンセル</button>
+          <button class="btn-add" onclick="addToMap()">🗺️ マップに追加（プレビュー）</button>
+        </div>
+        <p class="modal-note">✅ 追加するとブラウザに自動保存されます。ページを閉じても消えません。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Data -->
+  <script src="data.js"></script>
+  <!-- App -->
+  <script src="app.js"></script>
+  <!-- Fetcher (自動取得ヘルパー) -->
+  <script src="fetcher.js"></script>
+
+</body>
+</html>
